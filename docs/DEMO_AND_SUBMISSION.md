@@ -45,11 +45,11 @@
 
 ## Submission Checklist
 
-- [ ] `forge register` executed with production App ID in `manifest.yml`
-- [ ] `forge lint` passes with zero errors
-- [ ] `npm run typecheck` and `npm test` pass cleanly
-- [ ] `forge deploy -e production` succeeded
-- [ ] Public installation link generated from Atlassian Developer Console
+- [x] `forge register` executed with production App ID in `manifest.yml` (`ari:cloud:ecosystem::app/91f6950f-eac0-4d21-a43f-487276e925f1`)
+- [x] `forge lint` passes with zero errors
+- [x] `npm run typecheck` and `npm test` pass cleanly (14/14 tests)
+- [x] `forge deploy -e production` succeeded (`v2.0.0`)
+- [ ] Public installation link generated from Atlassian Developer Console (`Distribution` tab)
 - [ ] Clean-site end-to-end test verified (Seed Demo → Simulate Move → Rovo Copilot → Confluence Brief → MCP call)
 - [ ] Demo video (< 4.5 min) uploaded to YouTube (public/unlisted)
 - [ ] Devpost submission completed at least 6 hours before **Dec 22, 2026 12:00 PM PST**
