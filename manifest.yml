@@ -1,0 +1,185 @@
+app:
+  id: ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000
+  runtime:
+    name: nodejs22.x
+
+modules:
+  jira:issuePanel:
+    - key: churnrelay-issue-panel
+      resource: issue-panel-ui
+      resolver:
+        function: ui-resolver
+      render: native
+      title: ChurnRelay Radar
+      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+
+  jira:projectPage:
+    - key: churnrelay-dashboard
+      resource: dashboard-ui
+      resolver:
+        function: ui-resolver
+      render: native
+      title: ChurnRelay Dashboard
+
+  scheduledTrigger:
+    - key: churnrelay-daily-scan
+      function: scheduled-scan-fn
+      interval: day
+
+  action:
+    - key: get-account-risk-context
+      name: Get Account Renewal Risk Context
+      function: action-context-fn
+      actionVerb: GET
+      description: Retrieve tracked customer champions, job changes, open Jira support bugs, Confluence notes, and the 0-100 Renewal Risk Score breakdown for an account or entire portfolio.
+      inputs:
+        issueKey:
+          title: Jira Issue Key
+          type: string
+          description: Optional Jira renewal issue key (e.g., CS-1) or account name to inspect a single account. Omit to inspect the full portfolio.
+        projectKey:
+          title: Jira Project Key
+          type: string
+          description: Optional Jira project key filter when listing portfolio accounts.
+        minRiskScore:
+          title: Minimum Risk Score
+          type: number
+          description: Optional minimum risk score threshold (0-100) to filter high-risk accounts.
+
+    - key: run-champion-scan
+      name: Scan Champions for Job Changes
+      function: action-scan-fn
+      actionVerb: UPDATE
+      description: Scan tracked customer champions for job changes, departures, or internal promotions using the configured BYOK People API or deterministic demo simulation.
+      inputs:
+        issueKey:
+          title: Jira Issue Key
+          type: string
+          description: Optional Jira renewal issue key to scan. Omit to scan all tracked accounts.
+        simulationPreset:
+          title: Simulation Preset
+          type: string
+          description: Optional demo preset (PRIMARY_DEPARTURE, INTERNAL_PROMOTION, or EXEC_EXIT) to simulate a champion move end-to-end.
+
+    - key: execute-save-playbook
+      name: Execute Renewal Save Playbook
+      function: action-save-fn
+      actionVerb: CREATE
+      description: Flag a Jira renewal ticket churn-at-risk, post an executive risk comment, create a High-priority Executive Save Plan Jira task, and publish a Confluence Champion Handoff Brief.
+      inputs:
+        issueKey:
+          title: Jira Issue Key
+          type: string
+          description: Jira renewal issue key (e.g., CS-1) or account name. Defaults to the highest-risk tracked account if omitted.
+        confluenceSpaceId:
+          title: Confluence Space ID
+          type: string
+          description: Optional target Confluence space ID for the Champion Handoff Brief.
+        customNotes:
+          title: Custom Executive Notes
+          type: string
+          description: Optional CSM or executive context notes to embed in the Save Plan and Confluence Brief.
+
+    - key: execute-expansion-playbook
+      name: Execute Warm Expansion Playbook
+      function: action-expansion-fn
+      actionVerb: CREATE
+      description: Create a Warm Expansion Lead Jira task targeting a departed champion's new company with personalized outreach referencing their past account wins.
+      inputs:
+        issueKey:
+          title: Source Jira Issue Key
+          type: string
+          description: Jira renewal issue key (e.g., CS-1) of the champion's previous account.
+        championName:
+          title: Champion Name
+          type: string
+          description: Optional name of the champion who moved companies.
+        targetCompany:
+          title: Target New Company
+          type: string
+          description: Optional override for the champion's new company name.
+
+  rovo:skill:
+    - key: renewal-defense-skill
+      source:
+        dir: skills/renewal-defense
+      dependencies:
+        tools:
+          - get-account-risk-context
+          - run-champion-scan
+          - execute-save-playbook
+          - execute-expansion-playbook
+
+  rovo:agent:
+    - key: churnrelay-copilot
+      name: ChurnRelay Copilot
+      description: Protects B2B renewals and captures warm expansion leads when customer champions change jobs.
+      prompt: |
+        You are ChurnRelay Copilot, a specialist Customer Success and Revenue Operations AI teammate embedded natively inside Jira and Confluence.
+        Your mission is to make sure revenue teams never drop the renewal baton when a customer champion leaves, changes companies, or gets promoted.
+
+        Operating rules:
+        1. Always call get-account-risk-context first to ground your analysis in live Jira ARR, renewal dates, tracked champions, open support bugs, and the transparent 0-100 Renewal Risk Score breakdown.
+        2. Explain risk clearly across all 4 factors: Champion Move Severity (max 40), Renewal Urgency (max 25), Open Support/Bug Pressure (max 20), and Single-Threaded Exposure (max 15).
+        3. Clearly badge whether a champion signal is LIVE_API or SIMULATED.
+        4. When a primary champion or executive sponsor moves to a new company, address both revenue motions:
+           - Defend current ARR with execute-save-playbook (flags renewal ticket, creates Executive Save Plan task, publishes Confluence Champion Handoff Brief).
+           - Capture new pipeline with execute-expansion-playbook (creates Warm Expansion Lead Jira task for the champion's new company with personalized outreach copy).
+        5. When a champion is promoted internally, do not flag churn-at-risk solely for the promotion; celebrate the win and recommend expansion.
+        6. Always report exact created Jira issue keys and clickable Confluence Handoff Brief URLs returned by tools.
+      skills:
+        - renewal-defense-skill
+      actions:
+        - get-account-risk-context
+        - run-champion-scan
+        - execute-save-playbook
+        - execute-expansion-playbook
+      conversationStarters:
+        - "Which renewing accounts are at highest churn risk right now?"
+        - "Run a champion move check and summarize what changed."
+        - "Execute the Save Playbook and publish a Confluence brief for Acme Corp."
+        - "Create a warm expansion lead for Sarah's move to Beta Inc."
+
+  rovo:mcp:
+    - key: churnrelay-mcp
+      name: ChurnRelay MCP Tools
+      tools:
+        - get-account-risk-context
+        - run-champion-scan
+        - execute-save-playbook
+        - execute-expansion-playbook
+
+  function:
+    - key: ui-resolver
+      handler: index.uiResolverHandler
+    - key: scheduled-scan-fn
+      handler: index.scheduledChampionScanHandler
+    - key: action-context-fn
+      handler: index.getAccountRiskContextAction
+    - key: action-scan-fn
+      handler: index.runChampionScanAction
+    - key: action-save-fn
+      handler: index.executeSavePlaybookAction
+    - key: action-expansion-fn
+      handler: index.executeExpansionPlaybookAction
+
+resources:
+  - key: issue-panel-ui
+    path: src/frontend/issuePanel.tsx
+  - key: dashboard-ui
+    path: src/frontend/dashboard.tsx
+
+permissions:
+  scopes:
+    - storage:app
+    - read:jira-work
+    - write:jira-work
+    - read:page:confluence
+    - write:page:confluence
+    - read:space:confluence
+    - read:me
+  external:
+    fetch:
+      backend:
+        - address: "*.monid.ai"
+        - address: "api.apollo.io"

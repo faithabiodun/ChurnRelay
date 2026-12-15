@@ -7,9 +7,11 @@ description: Playbook rules for scoring champion-departure churn risk and execut
 
 Use this skill whenever evaluating customer renewal risk, responding to champion job changes, drafting Confluence handoff briefs, or deciding between Save, Warm Expansion, and Promotion playbooks.
 
-## 1. Contextual Risk Assessment Protocol
+## 1. Contextual Risk Assessment & Signal Detection Protocol
 
-Before recommending or taking any action, call `get-account-risk-context` to inspect live Atlassian state:
+When asked to check for fresh job changes or test a departure scenario, invoke `run-champion-scan` (either for a specific `issueKey` or across the tracked portfolio; pass `simulationPreset` such as `PRIMARY_DEPARTURE`, `INTERNAL_PROMOTION`, or `EXEC_EXIT` when running deterministic demos).
+
+Before recommending or taking any playbook action, call `get-account-risk-context` to inspect live Atlassian state:
 - **Champion Roster & Status:** Active vs. Departed / Moved Company / Promoted stakeholders, weighted by influence level (`PRIMARY_CHAMPION`, `EXECUTIVE_SPONSOR`, `POWER_USER`).
 - **Renewal Urgency:** Days remaining until `renewalDate` and total ARR at stake (`arrUsd`).
 - **Live Open Support Pressure:** Active Jira / JSM bugs and escalations queried via JQL.
