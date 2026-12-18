@@ -1,11 +1,27 @@
+# Dependencies
 node_modules/
+
+# Build & test outputs
 dist/
 build/
-.docusaurus/
 coverage/
+*.tsbuildinfo
+*.tgz
+
+# Atlassian Forge local state
 .forge/
-*.log
+
+# Environment & secrets
 .env
-.env.local
+.env.*
+!.env.example
+
+# Logs
+*.log
+npm-debug.log*
+
+# OS & IDE artifacts
 .DS_Store
 Thumbs.db
+.vscode/
+.idea/
